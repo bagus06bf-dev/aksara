@@ -1,6 +1,6 @@
 {
   "name": "aksara",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,22 +10,24 @@
     "dev": "wrangler dev",
     "build": "vite build",
     "check": "tsc --noEmit",
-    "test": "node scripts/test-api.mjs && node scripts/test-auth.mjs && node scripts/test-features.mjs",
+    "test": "node scripts/test-api.mjs && node scripts/test-auth.mjs && node scripts/test-features.mjs && node scripts/test-worker-fetch.mjs",
     "deploy": "node scripts/deploy.mjs",
     "db:migrate": "wrangler d1 migrations apply aksara-db --remote",
     "db:local": "wrangler d1 migrations apply aksara-db --local"
   },
   "dependencies": {
+    "lucide-react": "1.31.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "lucide-react": "1.31.0",
     "zod": "3.25.76"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "4.20260515.1",
+    "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "@types/node": "22.19.19",
+    "esbuild": "0.27.3",
+    "miniflare": "4.20260515.0",
     "typescript": "5.9.3",
     "vite": "8.0.13",
     "wrangler": "4.92.0"

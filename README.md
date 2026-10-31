@@ -157,3 +157,9 @@ Pembatasan awal: 10 permintaan per jam dan 50 per 24 jam per akun; permintaan ya
 Commit ke `main` memicu Cloudflare Builds jika integrasi GitHub otomatis aktif. Tetap gunakan build `npm run build` dan deploy `npm run deploy`. Skrip menerapkan `0003_profile_ai.sql` setelah deployment; tidak menghapus proyek/bab/file lama. `keep_vars: true` mempertahankan variabel runtime yang diatur lewat dashboard. Jangan mengubah SESSION_SECRET untuk pembaruan ini.
 
 Validasi lokal mencakup TypeScript, build Vite, bundling Worker, tes perpustakaan/login lama, serta tes profil, impor Drive, dan dua format API AI dengan respons provider sintetis. Koneksi nyata Google Picker/Drive dan Claude/Gemini perlu diuji setelah kredensial runtime diisi; hasil tes lokal tidak menyatakan integrasi produksi sudah terverifikasi.
+
+### Perbaikan koneksi 0.3.1
+
+Cloudflare workerd tidak mendukung `redirect: "error"` dan menolak permintaan sebelum menghubungi penyedia. Fungsi koneksi sekarang menggunakan `manual`, menolak pengalihan pada API login/AI, dan mengikuti maksimal tiga pengalihan HTTPS untuk unduhan Google hanya ke host Google API/Docs/content yang diizinkan. Header Authorization/Cookie dibuang saat origin berubah. Tidak ada retry otomatis pada permintaan AI agar tidak menggandakan biaya.
+
+`npm test` juga menjalankan regresi dengan Miniflare/workerd, mencakup reproduksi opsi yang ditolak, keberhasilan permintaan keluar, pengalihan unduhan, pembatasan host, penghapusan kredensial lintas origin, dan batas pengalihan. Runtime lokal memakai tanggal kompatibilitas 2026-05-15 yang didukung binary terpasang; tanggal produksi tetap sesuai konfigurasi Worker.
