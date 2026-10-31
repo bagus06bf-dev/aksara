@@ -6,10 +6,11 @@ import ts from 'typescript';
 const require=createRequire(import.meta.url),database=new DatabaseSync(':memory:');database.exec(readFileSync('migrations/0002_sessions.sql','utf8'));
 const DB={prepare(sql){return {bind(...params){const stmt=database.prepare(sql);return {async first(){return stmt.get(...params)||null},async run(){return {meta:{changes:Number(stmt.run(...params).changes)}}}}}}},async batch(statements){database.exec('BEGIN');try{for(const s of statements)await s.run();database.exec('COMMIT')}catch(e){database.exec('ROLLBACK');throw e}}};
 const env={DB,GOOGLE_CLIENT_ID:'test-client',GOOGLE_CLIENT_SECRET:'test-secret',SESSION_SECRET:'testing-only-secret-at-least-32-characters',ALLOWED_EMAILS:'writer@example.test',APP_URL:'https://aksara.test',ASSETS:{async fetch(){return new Response('APP')}}};
-function load(file,overrides={}){const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const exp={};new Function('require','exports',code)((n)=>n in overrides?overrides[n]:require(n),exp);return exp}
+function load(file,overrides={}){const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const exp={};new Function('require','exports',code)((n)=>n in overrides?overrides[n]:n.startsWith('./')?load('src/'+n.slice(2)+'.ts',overrides):require(n),exp);return exp}
 const auth=load('src/auth.ts');const worker=load('src/worker.ts',{'./auth':auth,'./api':{GET:async()=>new Response('OK'),POST:async()=>new Response('OK')}}).default;
 let checks=0;async function status(response,expected){assert.equal(response.status,expected,await response.clone().text());checks++;return response}
 await status(await worker.fetch(new Request('https://aksara.test/api/library',{headers:{'oai-authenticated-user-id':'forged'}}),env),401);
+for(const path of ['profile','drive','ai'])await status(await worker.fetch(new Request('https://aksara.test/api/'+path,{headers:{'oai-authenticated-user-id':'forged'}}),env),401);
 await status(await auth.auth(new Request('https://aksara.test/auth/google'),{...env,ALLOWED_EMAILS:''}),503);
 await status(await auth.auth(new Request('https://evil.test/auth/google'),env),503);
 const key=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);

@@ -8,7 +8,7 @@ Aplikasi mandiri untuk menyimpan proyek novel, naskah, story bible, karakter, vi
 - Login Google memakai OAuth/OpenID Connect, PKCE, verifikasi tanda tangan token, sesi HttpOnly, dan daftar email yang diizinkan.
 - Semua akses naskah dan file memerlukan sesi yang valid. Header identitas ChatGPT tidak dipercaya.
 - Login Google belum dapat digunakan sampai pemilik mengatur OAuth dan variabel runtime.
-- Integrasi Google Drive/Docs dan API AI belum diimplementasikan.
+- Impor Google Drive/Docs dan API AI tersedia setelah pengaturan layanan pada bagian versi 0.3.
 - Belum dideploy ke akun Cloudflare pemilik; kode tidak berisi naskah atau kredensial.
 
 ## Deploy melalui Cloudflare Dashboard
@@ -46,7 +46,7 @@ Setelah memperoleh alamat Worker produksi:
 
 Jangan memasukkan nilai asli ke GitHub, chat, README, atau screenshot. Tidak ada nilai email atau secret bawaan. Login gagal tertutup jika konfigurasinya belum lengkap.
 
-Login Google tidak otomatis memberi izin Drive. Dukungan Drive akan ditambahkan terpisah, dengan pemilihan file dan persetujuan akses.
+Login Google tidak otomatis memberi izin Drive. Pengguna memberikan izin tambahan saat memilih berkas melalui tombol Impor Drive.
 
 ## Penggunaan
 
@@ -113,3 +113,47 @@ Dokumentasi resmi:
 - https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
 - https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/
 - https://developers.google.com/identity/protocols/oauth2/web-server
+
+## Versi 0.3: Profil, impor Google Drive, dan rekan menulis AI
+
+Buka nama/profil di kanan atas untuk mengubah nama tampilan, nama pena, bio, dan pedoman menulis. Nama pena menjadi penulis default proyek baru. Email login tidak dapat diubah melalui profil. Profil disimpan di D1 per pemilik; konflik perubahan dari dua tab ditolak.
+
+### Mengaktifkan impor Google Drive / Docs
+
+1. Gunakan proyek Google Cloud yang sama dengan OAuth client Aksara. Aktifkan **Google Drive API** dan **Google Picker API** melalui APIs & Services → Library.
+2. Di OAuth client Web yang sudah ada, tambahkan **Authorized JavaScript origin**: `https://aksara.bagus06-bf.workers.dev` (atau origin APP_URL milikmu). Callback login yang sudah ada tetap dipakai.
+3. Pada Google Auth Platform → Data Access, tambahkan scope `https://www.googleapis.com/auth/drive.file` di samping `openid`, `email`, `profile`. Pertahankan akun pemilik sebagai test user selama status Testing.
+4. Buat API key untuk pemilih berkas. Batasi **Websites / HTTP referrers** ke `https://aksara.bagus06-bf.workers.dev/*` dan `https://docs.google.com/*`; batasi API ke **Google Picker API** dan **Google Drive API**. Browser key ini bersifat publik, berbeda dari OAuth client secret dan API key AI.
+5. Pada **Worker → Settings → Runtime Variables / Variables and Secrets** tambahkan `GOOGLE_PICKER_API_KEY` (key terbatas tadi) dan `GOOGLE_PROJECT_NUMBER` (nomor proyek Google Cloud, bukan project ID). Klik deploy perubahan. Jangan masukkan nilai ke bagian Build atau GitHub.
+6. Buka proyek novel → **Impor Drive** → **Pilih berkas di Google Drive**. Izinkan popup dan gunakan akun yang sama dengan login Aksara. Pilih satu berkas, tinjau isinya dan tujuan, lalu simpan salinannya.
+
+Google Docs diekspor menjadi teks biasa; TXT/MD juga dapat diimpor menjadi bab, bible, karakter, outline, atau catatan (maksimal 1 MB). Format, gambar dalam dokumen, tabel, dan komentar tidak dipertahankan sebagai struktur/visual. PDF, EPUB, DOCX, PNG, JPG, dan WebP disimpan sebagai arsip asli di File & galeri (maksimal 20 MB). Pemilik file harus mengizinkan pengunduhan. Google Sheets/Slides belum didukung. Impor adalah salinan satu kali, bukan sinkronisasi otomatis atau akses seluruh folder. Satu berkas per proses impor.
+
+Izin `drive.file` membatasi akses ke berkas yang dipilih untuk aplikasi. Token akses Drive hanya ada dalam memori halaman selama dialog impor, tidak disimpan di localStorage/D1/R2. Server memverifikasi akun Google, OAuth audience, dan scope sebelum mengambil file; token kedaluwarsa membutuhkan pemilihan/otorisasi ulang. Kode impor tidak mengubah atau menghapus dokumen Google asli.
+
+Referensi: https://developers.google.com/workspace/drive/picker/guides/web-picker-sample dan https://developers.google.com/workspace/drive/api/reference/rest/v3/files/export
+
+### Mengaktifkan penulisan dengan AI
+
+Tambahkan salah satu atau kedua pasangan berikut di **Worker runtime**, lalu deploy:
+
+| Variabel | Jenis | Isi |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Secret | API key akun Anthropic |
+| `CLAUDE_MODEL` | Text | ID model Claude yang tersedia pada akun API |
+| `GEMINI_API_KEY` | Secret | API key Gemini untuk server |
+| `GEMINI_MODEL` | Text | ID model Gemini yang tersedia pada akun API |
+
+Model sengaja diatur pemilik, tidak dikunci ke nama model yang bisa berubah/deprecated. Jangan gunakan endpoint atau URL model kustom; server menghubungi domain resmi penyedia saja. Tidak ada API key dalam kode browser atau hasil GET profil. Langganan aplikasi chat tidak otomatis menyediakan saldo API; pemakaian mengikuti akun/ketentuan penyedia. Belum ada pemakaian API berbayar yang dijalankan dalam pengujian pengembangan.
+
+Di **Naskah & bab → Tambah bab / Edit**, buka **Rekan menulis AI**. Pilih penyedia, batas token keluaran (1.024–8.192), dan maksimal 8 dokumen referensi dari proyek yang sama. Masukkan arahan, lalu klik **Buat draf dengan AI**. Yang dikirim: nama/premis proyek, pedoman profil, draf saat ini (maks. 40.000 karakter), arahan, dan referensi terpilih. Batas gabungan 90.000 karakter; tidak ada pemotongan konteks diam-diam. Galeri dan dokumen lain tidak otomatis dikirim.
+
+Hasil AI muncul terpisah dan dapat disunting, disalin, ditambahkan, atau mengganti isi draf dengan konfirmasi. Klik **Simpan** editor untuk menyimpan versi baru. Hasil AI bukan canon otomatis. Tutup tab/pindah halaman sebelum menyimpan dapat menghilangkan hasil; aplikasi menampilkan peringatan untuk perubahan yang belum disimpan. Tombol berhenti hanya membatalkan penantian browser; proses pada penyedia mungkin masih berjalan dan dikenakan biaya.
+
+Pembatasan awal: 10 permintaan per jam dan 50 per 24 jam per akun; permintaan yang sudah diteruskan ke penyedia tetap dihitung meski gagal. Batas ini jumlah permintaan, **bukan plafon biaya**. Atur batas penggunaan/anggaran tambahan di akun penyedia. Kuota dicatat atomik di D1. Profil dan input AI tetap di akun pemilik; naskah terpilih diteruskan ke penyedia ketika pengguna menekan tombol AI.
+
+### Deployment pembaruan
+
+Commit ke `main` memicu Cloudflare Builds jika integrasi GitHub otomatis aktif. Tetap gunakan build `npm run build` dan deploy `npm run deploy`. Skrip menerapkan `0003_profile_ai.sql` setelah deployment; tidak menghapus proyek/bab/file lama. `keep_vars: true` mempertahankan variabel runtime yang diatur lewat dashboard. Jangan mengubah SESSION_SECRET untuk pembaruan ini.
+
+Validasi lokal mencakup TypeScript, build Vite, bundling Worker, tes perpustakaan/login lama, serta tes profil, impor Drive, dan dua format API AI dengan respons provider sintetis. Koneksi nyata Google Picker/Drive dan Claude/Gemini perlu diuji setelah kredensial runtime diisi; hasil tes lokal tidak menyatakan integrasi produksi sudah terverifikasi.
