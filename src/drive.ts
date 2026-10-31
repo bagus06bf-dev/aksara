@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {IMPORT_LIMIT} from './import';
 import {body,external,FeatureError,json,readLimited} from './features';
 const DOC='application/vnd.google-apps.document';
 const types:Record<string,string>={'text/plain':'txt','text/markdown':'md','application/pdf':'pdf','application/epub+zip':'epub','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx','image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
@@ -16,9 +17,9 @@ export async function drive(request:Request,env:AppEnv,session:{user_id:string;e
  if(!metaResponse.ok)throw new FeatureError(403,'Berkas tidak dapat diakses. Pilih berkas tersebut melalui pemilih Google Drive.');
  const m=await metaResponse.json() as {id:string;name:string;mimeType:string;size?:string;capabilities?:{canDownload?:boolean}};
  if(m.capabilities?.canDownload===false)throw new FeatureError(403,'Pemilik berkas tidak mengizinkan pengunduhan.');
- const text=m.mimeType===DOC||['text/plain','text/markdown'].includes(m.mimeType),limit=text?1000000:20*1024*1024;
+ const text=m.mimeType===DOC||['text/plain','text/markdown'].includes(m.mimeType),limit=text?IMPORT_LIMIT:20*1024*1024;
  if(m.mimeType!==DOC&&!types[m.mimeType])throw new FeatureError(400,'Format belum didukung. Pilih Google Docs, TXT, MD, PDF, EPUB, DOCX, PNG, JPG, atau WebP.');
- if(Number(m.size||0)>limit)throw new FeatureError(413,text?'Batas impor teks 1 MB.':'Batas arsip 20 MB per file.');
+ if(Number(m.size||0)>limit)throw new FeatureError(413,text?'Batas impor teks 10 MB.':'Batas arsip 20 MB per file.');
  if(!text&&b.action==='preview')return json({type:'archive',name:m.name.slice(0,160),size:Number(m.size||0),mime:m.mimeType});
  const r=await external(m.mimeType===DOC?root+'/export?mimeType=text%2Fplain':root+'?alt=media&supportsAllDrives=true',{headers},true);
  if(!r.ok)throw new FeatureError(502,'Google belum berhasil mengekspor berkas. Periksa izin unduh atau coba berkas yang lebih kecil.');

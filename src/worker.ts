@@ -3,6 +3,7 @@ import {auth,getSession} from './auth';
 import {features,profile} from './features';
 import {drive} from './drive';
 import {ai} from './ai';
+import {importDocument} from './import';
 export default {
  async fetch(request:Request,env:AppEnv):Promise<Response>{
   const url=new URL(request.url);
@@ -13,6 +14,7 @@ export default {
     if(!session)return Response.json({error:'Silakan masuk dengan akun Google yang diizinkan untuk membuka perpustakaan.'},{status:401,headers:{'Cache-Control':'no-store'}});
     if(url.pathname==='/api/profile')return features(request,env,session,profile);
     if(url.pathname==='/api/drive')return features(request,env,session,drive);
+    if(url.pathname==='/api/import')return features(request,env,session,importDocument);
     if(url.pathname==='/api/ai')return features(request,env,session,ai);
     if(url.pathname!=='/api/library')return Response.json({error:'Tidak ditemukan.'},{status:404});
     if(request.method==='GET')return await GET(request,session.user_id);

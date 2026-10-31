@@ -10,7 +10,7 @@ function load(file,overrides={}){const code=ts.transpileModule(readFileSync(file
 const auth=load('src/auth.ts');const worker=load('src/worker.ts',{'./auth':auth,'./api':{GET:async()=>new Response('OK'),POST:async()=>new Response('OK')}}).default;
 let checks=0;async function status(response,expected){assert.equal(response.status,expected,await response.clone().text());checks++;return response}
 await status(await worker.fetch(new Request('https://aksara.test/api/library',{headers:{'oai-authenticated-user-id':'forged'}}),env),401);
-for(const path of ['profile','drive','ai'])await status(await worker.fetch(new Request('https://aksara.test/api/'+path,{headers:{'oai-authenticated-user-id':'forged'}}),env),401);
+for(const path of ['profile','drive','ai','import'])await status(await worker.fetch(new Request('https://aksara.test/api/'+path,{headers:{'oai-authenticated-user-id':'forged'}}),env),401);
 await status(await auth.auth(new Request('https://aksara.test/auth/google'),{...env,ALLOWED_EMAILS:''}),503);
 await status(await auth.auth(new Request('https://evil.test/auth/google'),env),503);
 const key=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);

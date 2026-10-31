@@ -127,7 +127,7 @@ Buka nama/profil di kanan atas untuk mengubah nama tampilan, nama pena, bio, dan
 5. Pada **Worker → Settings → Runtime Variables / Variables and Secrets** tambahkan `GOOGLE_PICKER_API_KEY` (key terbatas tadi) dan `GOOGLE_PROJECT_NUMBER` (nomor proyek Google Cloud, bukan project ID). Klik deploy perubahan. Jangan masukkan nilai ke bagian Build atau GitHub.
 6. Buka proyek novel → **Impor Drive** → **Pilih berkas di Google Drive**. Izinkan popup dan gunakan akun yang sama dengan login Aksara. Pilih satu berkas, tinjau isinya dan tujuan, lalu simpan salinannya.
 
-Google Docs diekspor menjadi teks biasa; TXT/MD juga dapat diimpor menjadi bab, bible, karakter, outline, atau catatan (maksimal 1 MB). Format, gambar dalam dokumen, tabel, dan komentar tidak dipertahankan sebagai struktur/visual. PDF, EPUB, DOCX, PNG, JPG, dan WebP disimpan sebagai arsip asli di File & galeri (maksimal 20 MB). Pemilik file harus mengizinkan pengunduhan. Google Sheets/Slides belum didukung. Impor adalah salinan satu kali, bukan sinkronisasi otomatis atau akses seluruh folder. Satu berkas per proses impor.
+Google Docs diekspor menjadi teks biasa; melalui Impor Drive, TXT/MD juga dapat diimpor menjadi bab, bible, karakter, outline, atau catatan (maksimal 10 MB). Dokumen di atas sekitar 500 KB otomatis disimpan sebagai beberapa bagian bernomor agar memenuhi batas baris D1, tanpa memotong isi. Format, gambar dalam dokumen, tabel, dan komentar tidak dipertahankan sebagai struktur/visual. PDF, EPUB, DOCX, PNG, JPG, dan WebP disimpan sebagai arsip asli di File & galeri (maksimal 20 MB). Pemilik file harus mengizinkan pengunduhan. Google Sheets/Slides belum didukung. Impor adalah salinan satu kali, bukan sinkronisasi otomatis atau akses seluruh folder. Satu berkas per proses impor.
 
 Izin `drive.file` membatasi akses ke berkas yang dipilih untuk aplikasi. Token akses Drive hanya ada dalam memori halaman selama dialog impor, tidak disimpan di localStorage/D1/R2. Server memverifikasi akun Google, OAuth audience, dan scope sebelum mengambil file; token kedaluwarsa membutuhkan pemilihan/otorisasi ulang. Kode impor tidak mengubah atau menghapus dokumen Google asli.
 
@@ -163,3 +163,12 @@ Validasi lokal mencakup TypeScript, build Vite, bundling Worker, tes perpustakaa
 Cloudflare workerd tidak mendukung `redirect: "error"` dan menolak permintaan sebelum menghubungi penyedia. Fungsi koneksi sekarang menggunakan `manual`, menolak pengalihan pada API login/AI, dan mengikuti maksimal tiga pengalihan HTTPS untuk unduhan Google hanya ke host Google API/Docs/content yang diizinkan. Header Authorization/Cookie dibuang saat origin berubah. Tidak ada retry otomatis pada permintaan AI agar tidak menggandakan biaya.
 
 `npm test` juga menjalankan regresi dengan Miniflare/workerd, mencakup reproduksi opsi yang ditolak, keberhasilan permintaan keluar, pengalihan unduhan, pembatasan host, penghapusan kredensial lintas origin, dan batas pengalihan. Runtime lokal memakai tanggal kompatibilitas 2026-05-15 yang didukung binary terpasang; tanggal produksi tetap sesuai konfigurasi Worker.
+
+
+### Impor besar 0.3.2
+
+Batas impor teks Google Drive/Docs dinaikkan menjadi 10 MiB (10 × 1.024 × 1.024 byte), termasuk pratinjau dan penyimpanan. Google juga menerapkan batas pada ekspor dokumen; berkas asli DOCX/PDF tetap diarsipkan maksimal 20 MiB. Editor impor lokal TXT/MD masih memiliki batas 1 MB; gunakan Impor Drive untuk teks besar pada versi ini.
+
+Teks besar dipecah secara lossless pada batas UTF-8 yang valid, mengutamakan akhir baris, dengan maksimal 500.000 byte per bagian. Setiap bagian muncul sebagai dokumen berurutan di kategori terpilih, mempunyai riwayat versi sendiri, dan ikut ekspor cadangan proyek. Batas ini menghindari batas baris D1 2.000.000 byte. Isi tidak dipotong dan tidak otomatis diringkas. Dokumen asli Google tidak diubah.
+
+Satu ID permintaan digunakan selama dialog impor yang sama. Jika jaringan/penyimpanan gagal setelah sebagian bagian tersimpan, tekan Simpan salinan lagi pada dialog tersebut; ID deterministik mencegah duplikasi dan tidak menimpa suntingan pada bagian yang sudah tersimpan. Menutup dialog dan memulai impor baru membuat salinan baru. Pilih hanya bagian referensi yang diperlukan untuk AI; batas konteks AI tetap terpisah dari batas impor.
