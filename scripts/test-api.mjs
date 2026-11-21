@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import ts from 'typescript';
 const require=createRequire(import.meta.url),sql=new DatabaseSync(':memory:');
 for(const f of readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync('migrations/'+f,'utf8'));
@@ -49,5 +51,5 @@ const localView=(await result(req('owner-a',null,'?project='+project.id),200));a
 const badForm=new FormData();badForm.set('project',project.id);badForm.set('file',new File(['<script>bad</script>'],'bad.html'));await result(new Request('https://test.local/api/library',{method:'POST',headers:{'oai-authenticated-user-id':'owner-a'},body:badForm}),400);
 // Exercise the actual client ZIP export function, then verify it with Python's independent ZIP reader.
 const client=readFileSync('src/library.tsx','utf8');const fn=ts.transpileModule(client.slice(client.indexOf('function zip(')),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-const zip=new Function(fn+';return zip')();const archive=zip([{name:'project.json',data:new TextEncoder().encode(JSON.stringify({entries:current.entries,versions:history.versions}))},{name:'files/catatan.txt',data:new TextEncoder().encode('isi dokumen asli')}]);writeFileSync('/tmp/aksara-test-export.zip',new Uint8Array(await archive.arrayBuffer()));
+const zip=new Function(fn+';return zip')();const archive=zip([{name:'project.json',data:new TextEncoder().encode(JSON.stringify({entries:current.entries,versions:history.versions}))},{name:'files/catatan.txt',data:new TextEncoder().encode('isi dokumen asli')}]);writeFileSync(join(tmpdir(),'aksara-test-export.zip'),new Uint8Array(await archive.arrayBuffer()));
 console.log(`${count} API integration checks passed: auth, isolation, document persistence, revision history, conflict protection, upload and download. ZIP fixture written for independent validation.`);

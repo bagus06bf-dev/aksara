@@ -143,6 +143,8 @@ Tambahkan salah satu atau kedua pasangan berikut di **Worker runtime**, lalu dep
 | `CLAUDE_MODEL` | Text | ID model Claude yang tersedia pada akun API |
 | `GEMINI_API_KEY` | Secret | API key Gemini untuk server |
 | `GEMINI_MODEL` | Text | ID model Gemini yang tersedia pada akun API |
+| `OPENAI_API_KEY` | Secret | API key platform OpenAI (platform.openai.com) |
+| `OPENAI_MODEL` | Text | ID model OpenAI/ChatGPT yang tersedia pada akun API |
 
 Model sengaja diatur pemilik, tidak dikunci ke nama model yang bisa berubah/deprecated. Jangan gunakan endpoint atau URL model kustom; server menghubungi domain resmi penyedia saja. Tidak ada API key dalam kode browser atau hasil GET profil. Langganan aplikasi chat tidak otomatis menyediakan saldo API; pemakaian mengikuti akun/ketentuan penyedia. Belum ada pemakaian API berbayar yang dijalankan dalam pengujian pengembangan.
 
@@ -172,3 +174,14 @@ Batas impor teks Google Drive/Docs dinaikkan menjadi 10 MiB (10 × 1.024 × 1.02
 Teks besar dipecah secara lossless pada batas UTF-8 yang valid, mengutamakan akhir baris, dengan maksimal 500.000 byte per bagian. Setiap bagian muncul sebagai dokumen berurutan di kategori terpilih, mempunyai riwayat versi sendiri, dan ikut ekspor cadangan proyek. Batas ini menghindari batas baris D1 2.000.000 byte. Isi tidak dipotong dan tidak otomatis diringkas. Dokumen asli Google tidak diubah.
 
 Satu ID permintaan digunakan selama dialog impor yang sama. Jika jaringan/penyimpanan gagal setelah sebagian bagian tersimpan, tekan Simpan salinan lagi pada dialog tersebut; ID deterministik mencegah duplikasi dan tidak menimpa suntingan pada bagian yang sudah tersimpan. Menutup dialog dan memulai impor baru membuat salinan baru. Pilih hanya bagian referensi yang diperlukan untuk AI; batas konteks AI tetap terpisah dari batas impor.
+
+### ChatGPT (OpenAI) 0.4.0
+
+Penyedia ketiga **ChatGPT (OpenAI)** ditambahkan pada Rekan menulis AI, di samping Claude dan Gemini.
+
+1. Buat API key di https://platform.openai.com/api-keys (langganan ChatGPT Plus tidak otomatis memberi saldo API; isi kredit/billing di platform OpenAI).
+2. Di **Worker → Settings → Variables and Secrets** tambahkan `OPENAI_API_KEY` (Secret) dan `OPENAI_MODEL` (Text, ID model yang tersedia pada akun), lalu deploy.
+3. Buka profil: status **ChatGPT** berubah menjadi *Siap digunakan*. Pilih **ChatGPT (OpenAI)** pada dropdown Penyedia.
+
+Server memanggil `https://api.openai.com/v1/chat/completions` dengan pesan *system* (pedoman Aksara + profil) dan *user* (konteks proyek), memakai `max_completion_tokens` sesuai batas token keluaran. `finish_reason: length` ditandai sebagai hasil terpotong. Batas konteks 90.000 karakter, kuota 10 permintaan/jam dan 50/hari, tanpa retry otomatis, dan API key tidak pernah dikirim ke browser — sama seperti penyedia lain. Model penalaran (reasoning) memakai sebagian token keluaran untuk berpikir; naikkan batas token bila hasil sering terpotong.
+
