@@ -185,3 +185,14 @@ Penyedia ketiga **ChatGPT (OpenAI)** ditambahkan pada Rekan menulis AI, di sampi
 
 Server memanggil `https://api.openai.com/v1/chat/completions` dengan pesan *system* (pedoman Aksara + profil) dan *user* (konteks proyek), memakai `max_completion_tokens` sesuai batas token keluaran. `finish_reason: length` ditandai sebagai hasil terpotong. Batas konteks 90.000 karakter, kuota 10 permintaan/jam dan 50/hari, tanpa retry otomatis, dan API key tidak pernah dikirim ke browser — sama seperti penyedia lain. Model penalaran (reasoning) memakai sebagian token keluaran untuk berpikir; naikkan batas token bila hasil sering terpotong.
 
+### Google Drive dua arah 0.5.0
+
+Dialog **Google Drive** kini mendukung dua arah: **Impor dari Drive** dan **Kirim & backup ke Drive** (melalui tombol **Kirim ke Drive** di header proyek atau tombol **Drive** saat membaca dokumen).
+
+- **Ekspor dokumen & proyek:** kirim satu dokumen, gabungan satu kategori (misalnya seluruh bab), atau seluruh proyek sebagai **Google Docs** (dikonversi otomatis oleh Google Drive), **Markdown (.md)**, atau **Teks (.txt)** (maks. 10 MB).
+- **Unggah file galeri:** kirim file asli dari **File & galeri** (PDF, EPUB, DOCX, gambar) langsung dari penyimpanan server ke Google Drive (maks. 20 MB).
+- **Backup ZIP ke Drive:** buat cadangan ZIP proyek lengkap (`project.json`, riwayat versi, dan seluruh file asli galeri maks. 100 MB) lalu unggah langsung ke Google Drive setelah verifikasi akun di server.
+
+Tetap menggunakan scope minimal `https://www.googleapis.com/auth/drive.file` dan akun Google yang sama dengan sesi login Aksara. Token akses Drive hanya disimpan sementara di memori halaman selama dialog terbuka.
+
+
