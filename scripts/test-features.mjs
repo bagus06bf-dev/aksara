@@ -5,24 +5,49 @@ import {createRequire} from 'node:module';
 import ts from 'typescript';
 const require=createRequire(import.meta.url),database=new DatabaseSync(':memory:');for(const file of ['0001_library','0002_sessions','0003_profile_ai'])database.exec(readFileSync('migrations/'+file+'.sql','utf8'));
 const DB={prepare(sql){let params=[];return {bind(...values){params=values;return this},async first(){return database.prepare(sql).get(...params)||null},async all(){return {results:database.prepare(sql).all(...params)}},async run(){return {meta:{changes:Number(database.prepare(sql).run(...params).changes)}}}}}};
+const bucketObjects=new Map();
+const BUCKET={async get(key){const data=bucketObjects.get(key);return data?{body:new Response(data).body,size:data.byteLength}:null}};
 const cache={};function load(name){if(cache[name])return cache[name];const code=ts.transpileModule(readFileSync('src/'+name+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const exp={};new Function('require','exports',code)(n=>n.startsWith('./')?load(n.slice(2)):require(n),exp);cache[name]=exp;return exp}
 const {features,profile}=load('features'),{drive}=load('drive'),{ai}=load('ai');
-const env={DB,GOOGLE_CLIENT_ID:'test-client',GOOGLE_PICKER_API_KEY:'public-picker-key',GOOGLE_PROJECT_NUMBER:'123',ANTHROPIC_API_KEY:'test-only-anthropic-key',CLAUDE_MODEL:'test-claude',GEMINI_API_KEY:'test-only-gemini-key',GEMINI_MODEL:'test-gemini',OPENAI_API_KEY:'test-openai-key',OPENAI_MODEL:'test-openai'};
+const env={DB,BUCKET,GOOGLE_CLIENT_ID:'test-client',GOOGLE_PICKER_API_KEY:'public-picker-key',GOOGLE_PROJECT_NUMBER:'123',ANTHROPIC_API_KEY:'test-only-anthropic-key',CLAUDE_MODEL:'test-claude',GEMINI_API_KEY:'test-only-gemini-key',GEMINI_MODEL:'test-gemini',OPENAI_API_KEY:'test-openai-key',OPENAI_MODEL:'test-openai'};
 const session={user_id:'google:writer',email:'writer@example.test'};const other={user_id:'google:other',email:'other@example.test'};
 let checks=0;async function call(handler,data,status=200,who=session,origin='https://aksara.test'){const request=new Request('https://aksara.test/api/feature',{method:data===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});const r=await features(request,env,who,handler);assert.equal(r.status,status,await r.clone().text());checks++;return r}
 const p={display_name:'Bagus',pen_name:'Nama Pena',bio:'Penulis',instructions:'Gunakan orang ketiga.',revision:0};
-assert.equal((await (await call(profile)).json()).profile.revision,0);
+const initialProfile=await (await call(profile)).json();
+assert.equal(initialProfile.profile.revision,0);assert.equal(initialProfile.drive.uploadConfigured,true);
 await call(profile,p);await call(profile,p,409);await call(profile,{...p,revision:1,display_name:'Nama baru'});
 assert.equal((await (await call(profile)).json()).profile.display_name,'Nama baru');assert.equal((await (await call(profile,undefined,200,other)).json()).profile.revision,0);
 await call(profile,{...p,revision:2},403,session,'https://evil.test');await call(profile,{...p,display_name:''},400);
 const now=new Date().toISOString();database.prepare('INSERT INTO projects VALUES(?,?,?,?,?,?,?,?,?,?)').run('p',session.user_id,'Novel A','Nama','Fantasi','Premis', 'c1',now,now,1);database.prepare('INSERT INTO projects VALUES(?,?,?,?,?,?,?,?,?,?)').run('q',other.user_id,'Rahasia','Other','Fantasi','Secret', 'c1',now,now,1);
-database.prepare('INSERT INTO entries VALUES(?,?,?,?,?,?,?,?,?)').run('doc','p','bible','Canon','Fakta canon',1,1,now,now);database.prepare('INSERT INTO entries VALUES(?,?,?,?,?,?,?,?,?)').run('foreign','q','bible','Rahasia','Jangan dikirim',1,1,now,now);
-const realFetch=globalThis.fetch;let mode='ok',lastAI=null,externalCalls=0;
-globalThis.fetch=async(url,options={})=>{externalCalls++;url=String(url);if(url.includes('/userinfo'))return Response.json({sub:mode==='wrong-user'?'other':'writer',email:'writer@example.test',email_verified:true});if(url.includes('/tokeninfo'))return Response.json({aud:mode==='wrong-client'?'other-client':'test-client',scope:mode==='wrong-scope'?'openid':'openid email profile https://www.googleapis.com/auth/drive.file'});if(url.includes('/drive/v3/')){if(url.includes('fields='))return Response.json({id:'file123',name:'Bible The World',mimeType:mode==='binary'?'image/png':'application/vnd.google-apps.document',size:'4',capabilities:{canDownload:mode!=='blocked'}});return new Response(mode==='oversize'?'a'.repeat(10*1024*1024+1):'Isi dokumen Google.')}lastAI=JSON.parse(options.body);if(mode==='provider-error')return Response.json({error:{message:'private provider details'}},{status:429});if(url.includes('api.openai.com')){assert.equal(options.headers.Authorization,'Bearer test-openai-key');return Response.json({choices:[{message:{role:'assistant',content:'Hasil ChatGPT'},finish_reason:mode==='truncated'?'length':'stop'}],usage:{total_tokens:130}})}if(url.includes('anthropic'))return Response.json({content:[{type:'text',text:'Hasil Claude'}],stop_reason:mode==='truncated'?'max_tokens':'end_turn',usage:{input_tokens:100,output_tokens:20}});return Response.json({candidates:[{content:{parts:[{thought:true,text:'hidden reasoning'},{text:'Hasil Gemini'}]},finishReason:'STOP'}],usageMetadata:{totalTokenCount:120}})};
+database.prepare('INSERT INTO entries VALUES(?,?,?,?,?,?,?,?,?)').run('doc','p','bible','Canon','Fakta canon <script>alert(1)</script> & catatan',1,1,now,now);database.prepare('INSERT INTO entries VALUES(?,?,?,?,?,?,?,?,?)').run('ch1','p','chapter','Bab 1','Paragraf pembuka.',1,1,now,now);database.prepare('INSERT INTO entries VALUES(?,?,?,?,?,?,?,?,?)').run('foreign','q','bible','Rahasia','Jangan dikirim',1,1,now,now);
+bucketObjects.set('google:writer/p/asset1',new TextEncoder().encode('PNG-DATA'));
+database.prepare('INSERT INTO assets VALUES(?,?,?,?,?,?,?,?)').run('asset1','p',null,'peta.png','image/png',8,'google:writer/p/asset1',now);
+bucketObjects.set('google:other/q/asset2',new TextEncoder().encode('SECRET'));
+database.prepare('INSERT INTO assets VALUES(?,?,?,?,?,?,?,?)').run('asset2','q',null,'rahasia.png','image/png',6,'google:other/q/asset2',now);
+const realFetch=globalThis.fetch;let mode='ok',lastAI=null,lastUploadMeta=null,lastUploadBody='',externalCalls=0;
+globalThis.fetch=async(url,options={})=>{externalCalls++;url=String(url);if(url.includes('/userinfo'))return Response.json({sub:mode==='wrong-user'?'other':'writer',email:'writer@example.test',email_verified:true});if(url.includes('/tokeninfo'))return Response.json({aud:mode==='wrong-client'?'other-client':'test-client',scope:mode==='wrong-scope'?'openid':'openid email profile https://www.googleapis.com/auth/drive.file'});if(url.includes('/upload/drive/v3/files')&&options.method==='POST'){lastUploadMeta=JSON.parse(options.body);return new Response(null,{status:200,headers:{Location:mode==='evil-upload'?'https://evil.test/upload':'https://www.googleapis.com/upload/drive/v3/files?upload_id=abc123'}})}if(url==='https://www.googleapis.com/upload/drive/v3/files?upload_id=abc123'&&options.method==='PUT'){lastUploadBody=new TextDecoder().decode(options.body);return Response.json({id:'drive-created-1',name:lastUploadMeta.name,mimeType:lastUploadMeta.mimeType,webViewLink:mode==='evil-link'?'javascript:alert(1)':'https://docs.google.com/document/d/drive-created-1/edit'})}if(url.includes('evil.test'))throw new Error('SSRF target must never be requested');if(url.includes('/drive/v3/')){if(url.includes('fields='))return Response.json({id:'file123',name:'Bible The World',mimeType:mode==='binary'?'image/png':'application/vnd.google-apps.document',size:'4',capabilities:{canDownload:mode!=='blocked'}});return new Response(mode==='oversize'?'a'.repeat(10*1024*1024+1):'Isi dokumen Google.')}lastAI=JSON.parse(options.body);if(mode==='provider-error')return Response.json({error:{message:'private provider details'}},{status:429});if(url.includes('api.openai.com')){assert.equal(options.headers.Authorization,'Bearer test-openai-key');return Response.json({choices:[{message:{role:'assistant',content:'Hasil ChatGPT'},finish_reason:mode==='truncated'?'length':'stop'}],usage:{total_tokens:130}})}if(url.includes('anthropic'))return Response.json({content:[{type:'text',text:'Hasil Claude'}],stop_reason:mode==='truncated'?'max_tokens':'end_turn',usage:{input_tokens:100,output_tokens:20}});return Response.json({candidates:[{content:{parts:[{thought:true,text:'hidden reasoning'},{text:'Hasil Gemini'}]},finishReason:'STOP'}],usageMetadata:{totalTokenCount:120}})};
 try{
  const request={token:'fake-token-long-enough',fileId:'file123',action:'preview'};
  assert.equal((await (await call(drive,request)).json()).content,'Isi dokumen Google.');
+ assert.equal((await (await call(drive,{action:'verify',token:'fake-token-long-enough'})).json()).ok,true);
  for(const fail of ['wrong-user','wrong-client','wrong-scope','blocked']){mode=fail;await call(drive,request,403)}
+ mode='wrong-scope';await call(drive,{action:'verify',token:'fake-token-long-enough'},403);
+ mode='ok';
+ const gdoc=await (await call(drive,{action:'export',token:'fake-token-long-enough',project:'p',scope:'entry',entryId:'doc',format:'gdoc'})).json();
+ assert.equal(gdoc.id,'drive-created-1');assert.equal(lastUploadMeta.mimeType,'application/vnd.google-apps.document');assert.ok(lastUploadBody.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));assert.ok(gdoc.webViewLink.startsWith('https://docs.google.com/'));
+ await call(drive,{action:'export',token:'fake-token-long-enough',project:'p',scope:'kind',kind:'chapter',format:'md'});
+ assert.ok(lastUploadMeta.name.endsWith('.md'));assert.ok(lastUploadBody.includes('Paragraf pembuka.'));
+ await call(drive,{action:'export',token:'fake-token-long-enough',project:'p',scope:'project',format:'txt'});
+ assert.ok(lastUploadMeta.name.endsWith('.txt'));assert.ok(lastUploadBody.includes('Novel A'));assert.ok(lastUploadBody.includes('Bab 1'));
+ await call(drive,{action:'export',token:'fake-token-long-enough',project:'p',scope:'entry',entryId:'foreign',format:'txt'},404);
+ await call(drive,{action:'export',token:'fake-token-long-enough',project:'q',scope:'project',format:'txt'},404);
+ mode='evil-upload';await call(drive,{action:'export',token:'fake-token-long-enough',project:'p',scope:'project',format:'txt'},502);
+ mode='evil-link';const unsafeLinkRes=await (await call(drive,{action:'export',token:'fake-token-long-enough',project:'p',scope:'project',format:'txt'})).json();
+ assert.equal(unsafeLinkRes.webViewLink,'');
+ mode='ok';
+ const exportedAsset=await (await call(drive,{action:'export-asset',token:'fake-token-long-enough',project:'p',assetId:'asset1'})).json();
+ assert.equal(exportedAsset.name,'peta.png');assert.equal(lastUploadBody,'PNG-DATA');
+ await call(drive,{action:'export-asset',token:'fake-token-long-enough',project:'p',assetId:'asset2'},404);
  mode='oversize';await call(drive,request,413);mode='binary';const before=externalCalls;assert.equal((await (await call(drive,request)).json()).type,'archive');assert.equal(externalCalls-before,3,'binary preview only fetches metadata, not payload');
  const archive=await call(drive,{...request,action:'archive'});assert.equal(archive.headers.get('content-type'),'image/png');assert.ok(archive.headers.get('x-aksara-file-name').endsWith('.png'));
  await call(drive,{...request,fileId:'../../secrets'},400);
@@ -34,6 +59,6 @@ try{
  mode='truncated';assert.equal((await (await call(ai,input)).json()).truncated,true);
  mode='provider-error';const error=await (await call(ai,input,502)).json();assert.ok(!JSON.stringify(error).includes('private provider details'));
  mode='ok';await Promise.all(Array.from({length:5},()=>call(ai,input)));await call(ai,input,429);
- assert.equal(database.prepare('SELECT count(*) n FROM entries').get().n,2,'AI and Drive preview must never mutate manuscripts');
- console.log(`${checks} feature integration checks passed: profile conflicts/isolation, CSRF, Drive identity/audience/scopes/download restrictions/size limits, archive metadata, AI context isolation, provider formats, output truncation, quotas, no automatic manuscript writes.`);
+ assert.equal(database.prepare('SELECT count(*) n FROM entries').get().n,3,'AI and Drive preview/export must never mutate manuscripts');
+ console.log(`${checks} feature integration checks passed: profile conflicts/isolation, CSRF, Drive two-way (import/verify/export/asset/SSRF/link-safety), AI context isolation, provider formats, output truncation, quotas, no automatic manuscript writes.`);
 }finally{globalThis.fetch=realFetch;database.close()}
