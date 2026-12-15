@@ -7,9 +7,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "check": "tsc --noEmit",
+    "lint": "tsc --noEmit",
     "test": "node scripts/test-api.mjs && node scripts/test-auth.mjs && node scripts/test-features.mjs && node scripts/test-worker-fetch.mjs && node scripts/test-import.mjs",
     "deploy": "node scripts/deploy.mjs",
     "db:migrate": "wrangler d1 migrations apply aksara-db --remote",
